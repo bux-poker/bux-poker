@@ -1,6 +1,8 @@
+// View Channel + Send Messages + Embed Links + Read Message History + Mention Everyone
+const DISCORD_BOT_INVITE_PERMISSIONS = 216064;
 const DISCORD_BOT_INVITE_URL =
   import.meta.env.VITE_DISCORD_BOT_INVITE_URL ??
-  "https://discord.com/oauth2/authorize?client_id=1461311075428601959&permissions=84992&integration_type=0&scope=bot+applications.commands";
+  `https://discord.com/oauth2/authorize?client_id=1461311075428601959&permissions=${DISCORD_BOT_INVITE_PERMISSIONS}&integration_type=0&scope=bot+applications.commands`;
 
 const DEFAULT_SHARE_URL = "https://bux-poker.xyz/invite";
 
@@ -61,6 +63,10 @@ export function BotInvitePage() {
           </li>
           <li>
             <strong className="text-slate-200">Embed links</strong> (required for tournament embeds)
+          </li>
+          <li>
+            <strong className="text-slate-200">Mention @everyone</strong> (required for registration
+            and start pings)
           </li>
           <li>
             <strong className="text-slate-200">Read message history</strong> (recommended)
