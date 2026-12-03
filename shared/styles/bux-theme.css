@@ -523,7 +523,7 @@
     }
   }
 
-  /* Forced desktop table on phones: don't clip seat name/stack under the dock. */
+  /* Forced desktop table on phones: seat name/stack may overlap the dock — keep visible. */
   html.bux-desktop-table .bux-table-column,
   html.bux-desktop-table .bux-table-stage,
   html.bux-desktop-table .bux-poker-table-root {
@@ -531,13 +531,25 @@
   }
 
   html.bux-desktop-table .bux-table-stage {
-    /* Keep bottom seat capsules above the action dock */
-    padding-bottom: 8px;
     z-index: 1;
   }
 
   html.bux-desktop-table .bux-action-dock-row {
     z-index: 40;
+    pointer-events: none;
+  }
+
+  html.bux-desktop-table .bux-action-dock-row .pointer-events-auto,
+  html.bux-desktop-table .bux-action-dock-row button,
+  html.bux-desktop-table .bux-action-dock-row input,
+  html.bux-desktop-table .bux-action-dock-row [role="button"] {
+    pointer-events: auto;
+  }
+
+  /* Seat chrome above the dock so overlapping name/chips aren't covered */
+  html.bux-desktop-table .bux-seat-capsule {
+    position: relative;
+    z-index: 80;
   }
 
   /* Chat panel — same ink/brass language as the table HUD */
