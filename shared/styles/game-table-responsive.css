@@ -838,7 +838,7 @@
   }
 }
 
-/* Mobile portrait: larger community/face-up cards; face-down stays via --hole-card-* */
+/* Mobile portrait: larger community/face-up cards; PFP matches face-down card height */
 @media (max-width: 767px) {
   :root {
     --community-card-width: 46px;
@@ -846,6 +846,7 @@
     --community-card-gap: 4px;
     --hole-card-width: 22px;
     --hole-card-height: 31px;
+    --player-avatar-size: 31px;
     --player-name-size: 11px;
     --player-chips-size: 10px;
     --player-name-max-width: 72px;
@@ -882,7 +883,8 @@
     --player-name-max-width: 76px;
     --player-capsule-padding-x: 5px;
     --player-capsule-padding-y: 2px;
-    --player-avatar-size: 30px;
+    /* Match face-down hole-card height so AWAY/status fit in the circle */
+    --player-avatar-size: 34px;
     --player-name-size: 11px;
     --player-chips-size: 10px;
   }

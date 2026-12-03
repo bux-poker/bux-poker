@@ -617,11 +617,8 @@ export function PokerTable({
                           {player.isAway &&
                             player.status !== "FOLDED" &&
                             player.status !== "ELIMINATED" && (
-                              <div className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/75">
-                                <span
-                                  className="select-none font-extrabold uppercase tracking-wide text-amber-300"
-                                  style={{ fontSize: "11px" }}
-                                >
+                              <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full bg-slate-950/75">
+                                <span className="bux-away-label select-none font-extrabold uppercase text-amber-300">
                                   Away
                                 </span>
                               </div>
