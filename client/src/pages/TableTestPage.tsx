@@ -67,7 +67,6 @@ export function TableTestPage() {
     user?.id
   );
   const isMobile = useIsMobile();
-  const forceDesktopTable = useForceDesktopTableLayout();
   // Drawer always starts collapsed so the felt keeps full width; open as overlay.
   const [chatCollapsed, setChatCollapsed] = useState(true);
   const [showDealerMessages, setShowDealerMessages] = useState(true);
@@ -75,6 +74,8 @@ export function TableTestPage() {
   const [isPortrait, setIsPortrait] = useState(
     () => typeof window !== "undefined" && window.innerHeight > window.innerWidth
   );
+  // Desktop table layout only in landscape — portrait keeps mobile viewport for rotate screen.
+  const forceDesktopTable = useForceDesktopTableLayout(!isPortrait);
   const [communityCardSize, setCommunityCardSize] = useState({ width: 64, height: 90 });
   useEffect(() => {
     const checkOrientation = () => {

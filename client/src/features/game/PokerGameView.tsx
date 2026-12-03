@@ -147,7 +147,8 @@ export function PokerGameView() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [tournamentLobbyOpen, setTournamentLobbyOpen] = useState(false);
   const isMobile = useIsMobile();
-  const forceDesktopTable = useForceDesktopTableLayout();
+  // Desktop table layout only in landscape — portrait keeps mobile viewport for rotate screen.
+  const forceDesktopTable = useForceDesktopTableLayout(!isPortrait);
   const [communityCardSize, setCommunityCardSize] = useState({ width: 64, height: 90 });
   useEffect(() => {
     const read = () => {
