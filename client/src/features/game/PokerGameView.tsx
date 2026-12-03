@@ -17,6 +17,7 @@ import PlayerStatsModal from "../../components/modals/PlayerStatsModal";
 import { api } from "../../services/api";
 import { useTournament } from "../../hooks/useTournaments";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useForceDesktopTableLayout } from "../../hooks/useForceDesktopTableLayout";
 import { TournamentLobbyModal } from "../../components/tournament/TournamentLobbyModal";
 import { BuxBanner, BuxModal, BuxModalButton } from "../../components/ui/BuxModal";
 import {
@@ -146,6 +147,7 @@ export function PokerGameView() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [tournamentLobbyOpen, setTournamentLobbyOpen] = useState(false);
   const isMobile = useIsMobile();
+  const forceDesktopTable = useForceDesktopTableLayout();
   const [communityCardSize, setCommunityCardSize] = useState({ width: 64, height: 90 });
   useEffect(() => {
     const read = () => {
@@ -1758,6 +1760,7 @@ export function PokerGameView() {
             <PokerTable
               gameId={gameState.id}
               turnTimer={turnTimer}
+              forceDesktopLayout={forceDesktopTable}
               players={gameState.players
                 .filter((p: any) => includePlayerOnTableUI(p, user?.id))
                 .map((p: any) => ({
@@ -1849,7 +1852,7 @@ export function PokerGameView() {
                         width={communityCardSize.width}
                         height={communityCardSize.height}
                         className="shadow-lg"
-                        useTextCard={isMobile}
+                        useTextCard={false}
                       />
                     ))}
                   </div>

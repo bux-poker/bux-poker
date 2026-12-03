@@ -31,6 +31,7 @@ export function PokerTable({
   myUserId,
   forceSeatCardsFaceDown = false,
   debugAllSeatCardsFaceUp = false,
+  forceDesktopLayout = false,
   topLeftBlinds,
   topLeftTimer,
   topRightPosition,
@@ -73,9 +74,14 @@ export function PokerTable({
     height: typeof window !== "undefined" ? window.innerHeight : 900,
   });
   const isMobile = useIsMobile();
-  // Match short/narrow table layout (phones + landscape + DevTools), not UA alone
+  // Game / table-test force desktop layout on mobile/PWA (no squished phone seats).
+  const forceDesktopTable =
+    forceDesktopLayout ||
+    (typeof document !== "undefined" &&
+      document.documentElement.classList.contains("bux-desktop-table"));
   const compactSeats =
-    isMobile || windowSize.width <= 900 || windowSize.height <= 520;
+    !forceDesktopTable &&
+    (isMobile || windowSize.width <= 900 || windowSize.height <= 520);
 
   const handleSeatAvatarClick = useCallback(
     (targetKey: string) => {
@@ -346,7 +352,7 @@ export function PokerTable({
                     } ${
                       isLosingCard ? 'opacity-40 grayscale' : ''
                     }`}
-                    useTextCard={isMobile}
+                    useTextCard={isMobile && !forceDesktopTable}
                   />
                 </div>
               );
@@ -432,7 +438,9 @@ export function PokerTable({
           // Adjust vertical position for smaller screens: seats 1-5 down, 6-10 up.
           // Side pairs (1+10 left, 5+6 right) need extra separation so cards/chips don't overlap.
           let verticalOffset = 0;
-          const isCompact = windowSize.width <= 900 || windowSize.height < 520;
+          const isCompact =
+            !forceDesktopTable &&
+            (windowSize.width <= 900 || windowSize.height < 520);
           if (isCompact) {
             if (visualSeat === 1 || visualSeat === 5) {
               verticalOffset = 18;
@@ -711,7 +719,7 @@ export function PokerTable({
                                         cardIsWinning ? "ring-2 ring-yellow-400" : ""
                                       } ${cardIsLosing ? "opacity-40 grayscale" : ""}`}
                                       faceDown={!showFaceUp}
-                                      useTextCard={isMobile}
+                                      useTextCard={isMobile && !forceDesktopTable}
                                     />
                                   </div>
                                 );

@@ -13,6 +13,7 @@ import Chat from "@shared/components/chat/Chat";
 import { useAuth } from "@shared/features/auth/AuthContext";
 import PlayerStatsModal from "../components/modals/PlayerStatsModal";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useForceDesktopTableLayout } from "../hooks/useForceDesktopTableLayout";
 import { useTableReactions } from "../hooks/useTableReactions";
 import { getHandDescription } from "@shared/utils/handEvaluator";
 import type { Card } from "@shared/types/poker";
@@ -66,6 +67,7 @@ export function TableTestPage() {
     user?.id
   );
   const isMobile = useIsMobile();
+  const forceDesktopTable = useForceDesktopTableLayout();
   // Drawer always starts collapsed so the felt keeps full width; open as overlay.
   const [chatCollapsed, setChatCollapsed] = useState(true);
   const [showDealerMessages, setShowDealerMessages] = useState(true);
@@ -154,6 +156,7 @@ export function TableTestPage() {
               smallBlind={SMALL_BLIND}
               bigBlind={BIG_BLIND}
               forceSeatCardsFaceDown
+              forceDesktopLayout={forceDesktopTable}
               myUserId={user?.id}
               topLeftBlinds="50/100"
               topLeftTimer="2:15 mins"
@@ -219,7 +222,7 @@ export function TableTestPage() {
                           width={communityCardSize.width}
                           height={communityCardSize.height}
                           className="shadow-lg"
-                          useTextCard={isMobile}
+                          useTextCard={false}
                         />
                       ))}
                     </div>

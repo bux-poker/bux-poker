@@ -43,6 +43,8 @@ export interface PokerTableProps {
   forceSeatCardsFaceDown?: boolean;
   /** Table-test only: show every seat's hole cards face up for layout tuning. */
   debugAllSeatCardsFaceUp?: boolean;
+  /** Use desktop seat spacing/sizing (game pages force this on mobile/PWA). */
+  forceDesktopLayout?: boolean;
   topLeftBlinds?: string;
   topLeftTimer?: string;
   topRightPosition?: string;

@@ -911,3 +911,68 @@
     --player-chips-size: 10px;
   }
 }
+
+/*
+ * Always-on desktop table metrics for game / table-test (html.bux-desktop-table).
+ * Beats width/height media queries so phones match "Request Desktop Site" sizing.
+ */
+html.bux-desktop-table {
+  --top-bar-label-size: 12px;
+  --top-bar-value-size: 18px;
+  --top-bar-padding-x: 24px;
+  --top-bar-padding-y: 12px;
+  --top-bar-gap: 24px;
+
+  --community-card-width: 72px;
+  --community-card-height: 100px;
+  --community-card-gap: 8px;
+
+  --player-avatar-size: 64px;
+  --player-name-size: 15px;
+  --player-chips-size: 13px;
+  --player-name-max-width: 120px;
+  --player-capsule-padding-x: 8px;
+  --player-capsule-padding-y: 4px;
+  --table-rail-width: 10px;
+  --action-dock-height: 168px;
+  --hero-card-height: 92px;
+
+  --dealer-button-size: 12.8px;
+  --timer-text-size: 20px;
+
+  --hole-card-width: 28px;
+  --hole-card-height: 39px;
+  --hole-card-gap: 4px;
+
+  --bet-chip-size: 14.4px;
+  --bet-chip-text-size: 13px;
+
+  --table-padding: 32px;
+  --table-padding-top: 48px;
+  --table-padding-bottom: 12px;
+
+  --action-button-width: 142px;
+  --action-button-height: 48px;
+  --action-button-text: 16px;
+  --action-button-padding-x: 24px;
+  --action-button-padding-y: 12px;
+
+  --preset-button-text: 14px;
+  --preset-button-padding-x: 12px;
+  --preset-button-padding-y: 8px;
+
+  --amount-input-width: 128px;
+  --amount-input-height: 68px;
+  --amount-input-text: 18px;
+
+  --input-button-size: 48px;
+  --input-button-text: 20px;
+
+  --chat-width: 320px;
+
+  --countdown-title-size: 14px;
+  --countdown-time-size: 28px;
+  --countdown-padding-x: 16px;
+  --countdown-padding-y: 12px;
+  --countdown-border-width: 2px;
+}
