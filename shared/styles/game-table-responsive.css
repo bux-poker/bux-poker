@@ -927,7 +927,6 @@ html.bux-desktop-table {
   --community-card-height: 100px;
   --community-card-gap: 8px;
 
-  --player-avatar-size: 64px;
   --player-name-size: 15px;
   --player-chips-size: 13px;
   --player-name-max-width: 120px;
@@ -943,6 +942,8 @@ html.bux-desktop-table {
   --hole-card-width: 28px;
   --hole-card-height: 39px;
   --hole-card-gap: 4px;
+  /* Match face-down hole cards — not the larger face-up (60% community) size */
+  --player-avatar-size: var(--hole-card-height);
 
   --bet-chip-size: 14.4px;
   --bet-chip-text-size: 13px;
