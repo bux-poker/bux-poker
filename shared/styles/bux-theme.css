@@ -523,6 +523,23 @@
     }
   }
 
+  /* Forced desktop table on phones: don't clip seat name/stack under the dock. */
+  html.bux-desktop-table .bux-table-column,
+  html.bux-desktop-table .bux-table-stage,
+  html.bux-desktop-table .bux-poker-table-root {
+    overflow: visible !important;
+  }
+
+  html.bux-desktop-table .bux-table-stage {
+    /* Keep bottom seat capsules above the action dock */
+    padding-bottom: 8px;
+    z-index: 1;
+  }
+
+  html.bux-desktop-table .bux-action-dock-row {
+    z-index: 40;
+  }
+
   /* Chat panel — same ink/brass language as the table HUD */
   .bux-chat {
     display: flex;

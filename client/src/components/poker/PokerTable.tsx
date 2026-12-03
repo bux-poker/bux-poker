@@ -368,8 +368,9 @@ export function PokerTable({
           const visualIdx = (seatIdx + seatRotate) % 10;
           const position = PLAYER_POSITIONS[visualIdx];
           // Keep seats slightly inward on short/narrow viewports so labels don't clip or hit the dock.
-          const radiusPercent =
-            windowSize.height > 0 && windowSize.height < 520
+          const radiusPercent = forceDesktopTable
+            ? 41
+            : windowSize.height > 0 && windowSize.height < 520
               ? 40
               : windowSize.width < 900
                 ? 42
@@ -435,13 +436,26 @@ export function PokerTable({
           const labelBelow = visualSeat <= 5;
           const cardStackTop = labelBelow ? avatarSize - holeHeight : 0;
 
-          // Adjust vertical position for smaller screens: seats 1-5 down, 6-10 up.
-          // Side pairs (1+10 left, 5+6 right) need extra separation so cards/chips don't overlap.
+          // Adjust vertical position: side pairs (1+10 left, 5+6 right) need separation
+          // so large PFPs never overlap; bottom seats lift so name/stack clear the dock.
           let verticalOffset = 0;
           const isCompact =
             !forceDesktopTable &&
             (windowSize.width <= 900 || windowSize.height < 520);
-          if (isCompact) {
+          if (forceDesktopTable) {
+            // L/R top up, L/R bottom down — desktop-sized PFPs on phone landscape.
+            if (visualSeat === 1 || visualSeat === 5) {
+              verticalOffset = 30;
+            } else if (visualSeat === 6 || visualSeat === 10) {
+              verticalOffset = -34;
+            } else if (visualSeat === 3) {
+              verticalOffset = -22;
+            } else if (visualSeat === 2 || visualSeat === 4) {
+              verticalOffset = 6;
+            } else if (visualSeat === 7 || visualSeat === 9) {
+              verticalOffset = -10;
+            }
+          } else if (isCompact) {
             if (visualSeat === 1 || visualSeat === 5) {
               verticalOffset = 18;
             } else if (visualSeat === 6 || visualSeat === 10) {
@@ -462,10 +476,11 @@ export function PokerTable({
               verticalOffset = -20;
             }
           }
-          // Mild lift for lowest seats so labels clear corner controls without a large gap.
+          // Mild lift for lowest seats so labels clear the control dock.
           const rimY = Math.sin(angleRad);
           if (rimY > 0.65) {
-            verticalOffset -= Math.round((rimY - 0.65) * 28);
+            const liftScale = forceDesktopTable ? 44 : 28;
+            verticalOffset -= Math.round((rimY - 0.65) * liftScale);
           }
 
           const baseHorizontalOffset = [1, 2, 3, 9, 10].includes(visualSeat) ? -12 : 12;
