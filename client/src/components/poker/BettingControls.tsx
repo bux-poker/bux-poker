@@ -259,22 +259,22 @@ export function BettingControls({
               1/2
             </button>
             <button
-              onClick={() => handlePreset("pot")}
-              disabled={presetPotDisabled}
-              className="bux-preset flex-1 rounded-lg transition disabled:cursor-not-allowed disabled:opacity-40"
-              style={presetStyle}
-            >
-              POT
-            </button>
-          </div>
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <button
               onClick={() => handlePreset("twothirds")}
               disabled={presetTwoThirdsDisabled}
               className="bux-preset flex-1 rounded-lg transition disabled:cursor-not-allowed disabled:opacity-40"
               style={presetStyle}
             >
               2/3
+            </button>
+          </div>
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <button
+              onClick={() => handlePreset("pot")}
+              disabled={presetPotDisabled}
+              className="bux-preset-pot flex-1 rounded-lg transition disabled:cursor-not-allowed disabled:opacity-40"
+              style={presetStyle}
+            >
+              POT
             </button>
             <button
               onClick={() => handlePreset("allin")}

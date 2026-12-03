@@ -1093,6 +1093,19 @@
     border-color: color-mix(in srgb, var(--bux-brass) 50%, transparent);
   }
 
+  .bux-preset-pot {
+    background: color-mix(in srgb, var(--bux-brass, #c4a574) 28%, var(--bux-panel));
+    color: #f5e6c8;
+    border: 1px solid color-mix(in srgb, var(--bux-brass, #c4a574) 55%, transparent);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .bux-preset-pot:hover:not(:disabled) {
+    color: #fff8e8;
+    border-color: var(--bux-brass-bright, #e0c48a);
+    filter: brightness(1.06);
+  }
+
   .bux-preset-danger {
     background: color-mix(in srgb, #7f1d1d 70%, var(--bux-panel));
     color: #fecaca;
