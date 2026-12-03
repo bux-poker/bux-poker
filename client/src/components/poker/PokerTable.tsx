@@ -481,7 +481,16 @@ export function PokerTable({
           const smallScreenOffset = windowSize.width <= 900
             ? ((visualIdx === 0 || visualIdx === 9) ? -6 : ((visualIdx === 4 || visualIdx === 5) ? 6 : 0))
             : 0;
-          const seatHorizontalOffset = baseHorizontalOffset + smallScreenOffset;
+          // Forced desktop phone layout: push the 4 left seats left and 4 right seats right.
+          const desktopSpreadOffset = forceDesktopTable
+            ? [1, 2, 9, 10].includes(visualSeat)
+              ? -22
+              : [4, 5, 6, 7].includes(visualSeat)
+                ? 22
+                : 0
+            : 0;
+          const seatHorizontalOffset =
+            baseHorizontalOffset + smallScreenOffset + desktopSpreadOffset;
 
           const showSeatCards =
             !!player &&
