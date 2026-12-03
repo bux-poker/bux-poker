@@ -442,13 +442,12 @@ export function PokerTable({
             !forceDesktopTable &&
             (windowSize.width <= 900 || windowSize.height < 520);
           if (forceDesktopTable) {
-            // L/R top up, L/R bottom down — desktop-sized PFPs on phone landscape.
-            // Leave bottom/top center seats alone; name/stack overlapping the dock
-            // stays visible via overflow + z-index, not by moving the seat.
-            if (visualSeat === 1 || visualSeat === 5) {
-              verticalOffset = 30;
-            } else if (visualSeat === 6 || visualSeat === 10) {
-              verticalOffset = -34;
+            // Spread seats away from the pot: top half up, bottom half down.
+            // Extra push on L/R side pairs so PFPs don't collide.
+            if (visualSeat <= 5) {
+              verticalOffset = visualSeat === 1 || visualSeat === 5 ? 34 : 22;
+            } else {
+              verticalOffset = visualSeat === 6 || visualSeat === 10 ? -38 : -26;
             }
           } else if (isCompact) {
             if (visualSeat === 1 || visualSeat === 5) {
