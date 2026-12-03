@@ -40,15 +40,19 @@ const RANKS = ["A", "K", "Q", "J", "10", "9", "8", "7", "6", "5"] as const;
 const SUITS: Card["suit"][] = ["HEARTS", "DIAMONDS", "CLUBS", "SPADES"];
 
 function buildTestPlayers(myUserId?: string) {
+  // Mark a few seats AWAY so mobile PFP overlay fit can be checked.
+  const awaySeats = new Set([2, 5, 8, 10]);
   return Array.from({ length: 10 }, (_, i) => {
     const isMe = i === 0 && !!myUserId;
+    const seatNumber = i + 1;
     return {
       id: isMe ? myUserId! : `test-player-${i + 1}`,
       userId: isMe ? myUserId! : `test-player-${i + 1}`,
       name: isMe ? "You" : `Player ${i + 1}`,
       chips: 100,
-      seatNumber: i + 1,
+      seatNumber,
       status: "ACTIVE",
+      isAway: !isMe && awaySeats.has(seatNumber),
       holeCards: [
         { suit: SUITS[i % SUITS.length], rank: RANKS[i] },
         { suit: SUITS[(i + 1) % SUITS.length], rank: RANKS[(i + 2) % RANKS.length] },
