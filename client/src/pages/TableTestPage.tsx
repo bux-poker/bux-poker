@@ -222,7 +222,7 @@ export function TableTestPage() {
                           width={communityCardSize.width}
                           height={communityCardSize.height}
                           className="shadow-lg"
-                          useTextCard={false}
+                          useTextCard={isMobile}
                         />
                       ))}
                     </div>

@@ -352,7 +352,7 @@ export function PokerTable({
                     } ${
                       isLosingCard ? 'opacity-40 grayscale' : ''
                     }`}
-                    useTextCard={isMobile && !forceDesktopTable}
+                    useTextCard={isMobile}
                   />
                 </div>
               );
@@ -719,7 +719,7 @@ export function PokerTable({
                                         cardIsWinning ? "ring-2 ring-yellow-400" : ""
                                       } ${cardIsLosing ? "opacity-40 grayscale" : ""}`}
                                       faceDown={!showFaceUp}
-                                      useTextCard={isMobile && !forceDesktopTable}
+                                      useTextCard={isMobile}
                                     />
                                   </div>
                                 );
