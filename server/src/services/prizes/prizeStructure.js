@@ -199,15 +199,47 @@ function formatSplAmount(amountStr, decimals) {
   }
 }
 
-function formatWalletItem(item) {
+/** Human amount with thousands separators, e.g. 260000 → 260,000 */
+function formatSplAmountDisplay(amountStr, decimals) {
+  const raw = formatSplAmount(amountStr, decimals);
+  const [whole, frac] = String(raw).split(".");
+  let wholeFmt = whole;
+  try {
+    wholeFmt = BigInt(whole).toLocaleString("en-US");
+  } catch {
+    /* keep as-is */
+  }
+  return frac ? `${wholeFmt}.${frac}` : wholeFmt;
+}
+
+/**
+ * @param {object} item
+ * @param {Map<string, { symbol?: string|null, name?: string|null }>|undefined} assetMetaByKey
+ */
+function formatWalletItem(item, assetMetaByKey) {
   const kind = String(item?.kind ?? "").toUpperCase();
   if (kind === "SOL") {
     return `${lamportsToSolString(item.lamports ?? "0")} SOL`;
   }
   if (kind === "SPL") {
-    return `${formatSplAmount(item.amount, item.decimals)} tokens (${shortAddr(item.mint)})`;
+    const amount = formatSplAmountDisplay(item.amount, item.decimals);
+    const key = `SPL:${String(item.mint || "").toLowerCase()}`;
+    const meta = assetMetaByKey?.get(key);
+    const label =
+      (meta?.symbol && String(meta.symbol).trim()) ||
+      (meta?.name && String(meta.name).trim()) ||
+      null;
+    if (label) return `${amount} ${label}`;
+    return `${amount} tokens (${shortAddr(item.mint)})`;
   }
   if (kind === "NFT") {
+    const key = `NFT:${String(item.mint || "").toLowerCase()}`;
+    const meta = assetMetaByKey?.get(key);
+    const label =
+      (meta?.name && String(meta.name).trim()) ||
+      (meta?.symbol && String(meta.symbol).trim()) ||
+      null;
+    if (label) return `NFT ${label}`;
     return `NFT (${shortAddr(item.mint)})`;
   }
   return "Prize";
@@ -216,12 +248,15 @@ function formatWalletItem(item) {
 /**
  * Human-readable prize lines for Discord embeds / admin copy.
  * Always uses predetermined structure — never field size / registrations.
+ * Pass `assetMetaByKey` (from resolvePrizeStructureAssetMeta) so SPL shows
+ * token symbol/name instead of a truncated mint address.
  * @returns {{ places: number, lines: string[] }}
  */
 export function formatPrizeStructureForDisplay({
   prizePlaces,
   prizeMode,
   prizeStructureJson,
+  assetMetaByKey,
 }) {
   const places = Number(prizePlaces) || 0;
   const structure = parsePrizeStructureJson(prizeStructureJson);
@@ -236,7 +271,7 @@ export function formatPrizeStructureForDisplay({
     } else if (mode === "WALLET") {
       const items = Array.isArray(row?.items) ? row.items : [];
       detail = items.length
-        ? items.map(formatWalletItem).join(" + ")
+        ? items.map((it) => formatWalletItem(it, assetMetaByKey)).join(" + ")
         : "TBD";
     } else if (row?.description) {
       detail = String(row.description).trim();
@@ -247,6 +282,39 @@ export function formatPrizeStructureForDisplay({
   }
 
   return { places, lines };
+}
+
+/**
+ * Resolve SPL/NFT display meta for every mint in a prize structure.
+ * @returns {Promise<Map<string, { symbol?: string|null, name?: string|null, image?: string|null }>>}
+ */
+export async function resolvePrizeStructureAssetMeta(prizeStructureJson) {
+  const structure = parsePrizeStructureJson(prizeStructureJson);
+  const needed = new Map(); // key -> { kind, mint }
+  for (const row of structure) {
+    const items = Array.isArray(row?.items) ? row.items : [];
+    for (const item of items) {
+      const kind = String(item?.kind ?? "").toUpperCase();
+      if ((kind === "SPL" || kind === "NFT") && item?.mint) {
+        const key = `${kind}:${String(item.mint).toLowerCase()}`;
+        if (!needed.has(key)) needed.set(key, { kind, mint: String(item.mint) });
+      }
+    }
+  }
+  if (needed.size === 0) return new Map();
+
+  const { resolvePrizeAssetMeta } = await import("./prizeAssetMeta.js");
+  const entries = await Promise.all(
+    [...needed.entries()].map(async ([key, { kind, mint }]) => {
+      try {
+        const meta = await resolvePrizeAssetMeta({ kind, mint });
+        return [key, meta || {}];
+      } catch {
+        return [key, {}];
+      }
+    })
+  );
+  return new Map(entries);
 }
 
 function placeSuffix(n) {

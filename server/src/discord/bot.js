@@ -2,7 +2,10 @@ import { Client, Events, GatewayIntentBits, REST, Routes, ActionRowBuilder, Butt
 import dotenv from 'dotenv';
 import { prisma } from '../config/database.js';
 import { resolveClientUrl, siteHostnameFromClientUrl } from '../config/clientUrl.js';
-import { formatPrizeStructureForDisplay } from '../services/prizes/prizeStructure.js';
+import {
+  formatPrizeStructureForDisplay,
+  resolvePrizeStructureAssetMeta,
+} from '../services/prizes/prizeStructure.js';
 
 dotenv.config();
 
@@ -726,11 +729,34 @@ async function buildTournamentEmbed(tournament, discordUserId = null) {
     ? leagueGame.league
     : tournament;
   const prizePlaces = Number(prizeSource?.prizePlaces) || 0;
+  let assetMetaByKey = new Map();
+  try {
+    assetMetaByKey = await resolvePrizeStructureAssetMeta(
+      prizeSource?.prizeStructureJson
+    );
+  } catch (err) {
+    console.warn(
+      '[DISCORD BOT] Prize asset meta resolve failed:',
+      err?.message || err
+    );
+  }
   const { lines: prizeLines } = formatPrizeStructureForDisplay({
     prizePlaces,
     prizeMode: prizeSource?.prizeMode,
     prizeStructureJson: prizeSource?.prizeStructureJson,
+    assetMetaByKey,
   });
+
+  // Prefer prize token logo when all wallet prizes share one SPL mint.
+  let thumbnailUrl = logoUrl;
+  if (String(prizeSource?.prizeMode || "").toUpperCase() === "WALLET") {
+    const splMetas = [...assetMetaByKey.entries()].filter(([k]) =>
+      k.startsWith("SPL:")
+    );
+    if (splMetas.length === 1 && splMetas[0][1]?.image) {
+      thumbnailUrl = splMetas[0][1].image;
+    }
+  }
 
   const startTs = Math.floor(startTime.getTime() / 1000);
   const fields = [
@@ -766,7 +792,7 @@ async function buildTournamentEmbed(tournament, discordUserId = null) {
   const embed = new EmbedBuilder()
     .setTitle(embedTitle)
     .setDescription(description)
-    .setThumbnail(logoUrl)
+    .setThumbnail(thumbnailUrl)
     .addFields(fields)
     .setColor(tournament.status === 'SEATED' ? 0xFFD700 : (tournament.status === 'RUNNING' || tournament.status === 'ACTIVE' ? 0x00FF00 : 0x00AE86))
     .setTimestamp();
