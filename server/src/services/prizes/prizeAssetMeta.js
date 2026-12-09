@@ -94,8 +94,32 @@ async function fetchMintDecimalsOnChain(mint) {
   }
 }
 
+/** SOL / USDC / USDT — only trust priceUsd when our mint is base against these. */
+const DEX_TRUSTED_QUOTES = new Set([
+  "so11111111111111111111111111111111111111112", // wSOL
+  "epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v", // USDC
+  "es9vmfrzacermjfrf4h2fyd4kconky11mcce8benwnyb", // USDT
+]);
+
 /**
- * DexScreener: price + optional name/symbol/image from the richest pair.
+ * DexScreener `priceUsd` is always the *base* token's USD price.
+ * Never use a pair where our mint is only the quote (e.g. gotmSOL/GOTM has
+ * priceUsd ≈ $65 for gotmSOL — that was shown as GOTM and blew up prize $.
+ */
+function dexPriceUsdForMint(pair, mintLc) {
+  if (!pair || !mintLc) return null;
+  const baseAddr = String(pair.baseToken?.address || "").toLowerCase();
+  const quoteAddr = String(pair.quoteToken?.address || "").toLowerCase();
+  const baseUsd = Number(pair.priceUsd);
+  if (baseAddr !== mintLc) return null;
+  if (!Number.isFinite(baseUsd) || baseUsd <= 0) return null;
+  // Prefer trusted quotes; still allow other bases but caller filters first.
+  void quoteAddr;
+  return baseUsd;
+}
+
+/**
+ * DexScreener: price + optional name/symbol/image from the richest relevant pair.
  */
 async function fetchDexScreenerToken(mint) {
   const cached = cacheGet(assetCache, `dex:${mint}`);
@@ -108,22 +132,37 @@ async function fetchDexScreenerToken(mint) {
     const json = await res.json();
     const pairs = Array.isArray(json?.pairs) ? json.pairs : [];
     if (!pairs.length) return null;
+    const mintLc = String(mint).toLowerCase();
     const ranked = [...pairs].sort(
       (a, b) => Number(b?.liquidity?.usd || 0) - Number(a?.liquidity?.usd || 0)
     );
-    const best = ranked[0];
-    const base = best?.baseToken?.address?.toLowerCase() === mint.toLowerCase()
-      ? best.baseToken
-      : best?.quoteToken?.address?.toLowerCase() === mint.toLowerCase()
-        ? best.quoteToken
-        : best?.baseToken;
-    const prices = ranked
-      .map((p) => Number(p?.priceUsd))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const priceUsd = prices.sort((a, b) => b - a)[0] ?? null;
+    const asBase = ranked.filter(
+      (p) => String(p.baseToken?.address || "").toLowerCase() === mintLc
+    );
+    const trusted = asBase.filter((p) =>
+      DEX_TRUSTED_QUOTES.has(
+        String(p.quoteToken?.address || "").toLowerCase()
+      )
+    );
+    const pricePool = trusted.length ? trusted : asBase;
+    const best = pricePool[0] || asBase[0] || ranked[0];
+    const tokenInfo =
+      String(best?.baseToken?.address || "").toLowerCase() === mintLc
+        ? best.baseToken
+        : String(best?.quoteToken?.address || "").toLowerCase() === mintLc
+          ? best.quoteToken
+          : best?.baseToken;
+
+    // Only price from pairs where mint is base (never quote-side priceUsd).
+    let priceUsd = null;
+    for (const p of pricePool) {
+      priceUsd = dexPriceUsdForMint(p, mintLc);
+      if (priceUsd != null) break;
+    }
+
     const data = {
-      name: base?.name || null,
-      symbol: base?.symbol || null,
+      name: tokenInfo?.name || null,
+      symbol: tokenInfo?.symbol || null,
       image: best?.info?.imageUrl || null,
       priceUsd,
     };
