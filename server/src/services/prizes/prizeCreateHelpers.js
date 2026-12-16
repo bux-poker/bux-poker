@@ -25,6 +25,45 @@ export async function resolvePrizeClaimServerId(prizeClaimServerId) {
 }
 
 /**
+ * Resolve host Discord server (internal DiscordServer.id).
+ * When posting to Discord, host must be one of the selected guilds (serverIds).
+ * Defaults to the first selected server when hostServerId is omitted.
+ */
+export async function resolveHostServerId(hostServerId, serverIds = []) {
+  const guildIds = Array.isArray(serverIds)
+    ? serverIds.map((s) => String(s).trim()).filter(Boolean)
+    : [];
+  const raw = hostServerId != null ? String(hostServerId).trim() : "";
+  const candidate = raw || guildIds[0] || "";
+  if (!candidate) return null;
+
+  const server = await prisma.discordServer.findFirst({
+    where: {
+      OR: [{ id: candidate }, { serverId: candidate }],
+      enabled: true,
+    },
+    select: { id: true, serverId: true, serverName: true },
+  });
+  if (!server) {
+    const err = new Error("Invalid host Discord server");
+    err.status = 400;
+    throw err;
+  }
+  if (
+    guildIds.length > 0 &&
+    !guildIds.includes(server.serverId) &&
+    !guildIds.includes(server.id)
+  ) {
+    const err = new Error(
+      "Host server must be one of the selected Discord servers"
+    );
+    err.status = 400;
+    throw err;
+  }
+  return server.id;
+}
+
+/**
  * Build prisma create/update fields for tournament or league prize config.
  */
 export async function buildPrizeFieldsFromRequest(body, { maxPlayers, requirePrizes }) {

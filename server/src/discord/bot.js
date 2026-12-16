@@ -644,6 +644,87 @@ async function handleUnregisterButton(interaction, tournamentId) {
   }
 }
 
+/**
+ * Resolve (and optionally persist) the host Discord server for a tournament.
+ * Prefer explicit hostServerId; otherwise infer from name match among posts, else first post.
+ */
+async function resolveTournamentHostServer(tournament) {
+  if (!tournament?.id) return null;
+  if (tournament.hostServer?.serverName) return tournament.hostServer;
+
+  if (tournament.hostServerId) {
+    const byId = await prisma.discordServer.findUnique({
+      where: { id: tournament.hostServerId },
+    });
+    if (byId) return byId;
+  }
+
+  const posts = await prisma.tournamentPost.findMany({
+    where: { tournamentId: tournament.id },
+    include: { server: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const withServer = posts.filter((p) => p.server);
+  if (withServer.length === 0) return null;
+
+  const nameLower = String(tournament.name || "").toLowerCase();
+  let host =
+    withServer.find((p) =>
+      nameLower.includes(String(p.server.serverName || "").toLowerCase())
+    )?.server || null;
+  if (!host) {
+    host =
+      withServer.find((p) => {
+        const sn = String(p.server.serverName || "").toLowerCase();
+        return (
+          (nameLower.includes("slotto") && sn.includes("slotto")) ||
+          (nameLower.includes("bux") && sn.includes("bux"))
+        );
+      })?.server || withServer[0].server;
+  }
+
+  if (host?.id && !tournament.hostServerId) {
+    try {
+      await prisma.tournament.update({
+        where: { id: tournament.id },
+        data: { hostServerId: host.id },
+      });
+      tournament.hostServerId = host.id;
+    } catch (err) {
+      console.warn(
+        "[DISCORD BOT] Could not persist hostServerId:",
+        err?.message || err
+      );
+    }
+  }
+  return host;
+}
+
+function stripStaleHolderGateCopy(text) {
+  if (!text || typeof text !== "string") return text;
+  // Never re-surface last week's "final open reg for non-holders" messaging.
+  const blocked = [
+    /last\s+week\s+of\s+open\s+registration/gi,
+    /last\s+week[^.]*non[- ]?nft\s*holders?/gi,
+    /non[- ]?nft\s*holders?[^.]*last\s+week/gi,
+    /only\s+nft\s+holders\s+will\s+see\s+tournament/gi,
+  ];
+  let out = text;
+  for (const re of blocked) {
+    out = out.replace(re, "").trim();
+  }
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function hostServerEmbedField(hostServer) {
+  if (!hostServer?.serverName) return null;
+  return {
+    name: "Host Server",
+    value: hostServer.serverName,
+    inline: true,
+  };
+}
+
 // Helper function to build tournament embed with buttons
 async function buildTournamentEmbed(tournament, discordUserId = null) {
   const startTime = new Date(tournament.startTime);
@@ -651,6 +732,7 @@ async function buildTournamentEmbed(tournament, discordUserId = null) {
   const siteHost = siteHostnameFromClientUrl(clientUrl);
   const logoUrl = `${clientUrl}/images/bux-poker.png`;
   const tournamentUrl = `${clientUrl}/tournaments/${tournament.id}`;
+  const hostServer = await resolveTournamentHostServer(tournament);
 
   const leagueGame = await prisma.leagueGame.findFirst({
     where: { tournamentId: tournament.id },
@@ -695,7 +777,9 @@ async function buildTournamentEmbed(tournament, discordUserId = null) {
   }
   
   // Build description based on tournament status
-  let description = tournament.description || 'Join the tournament and compete for prizes!';
+  let description = stripStaleHolderGateCopy(
+    tournament.description || 'Join the tournament and compete for prizes!'
+  );
   if (tournament.status === 'SEATED') {
     description = '🔒 **Registration Closed** - Tournament starting soon!';
   } else if (tournament.status === 'RUNNING' || tournament.status === 'ACTIVE') {
@@ -772,6 +856,8 @@ async function buildTournamentEmbed(tournament, discordUserId = null) {
       inline: false,
     });
   }
+  const hostField = hostServerEmbedField(hostServer);
+  if (hostField) fields.push(hostField);
   fields.push(
     { name: 'Players', value: `${registrationCount} / ${tournament.maxPlayers}`, inline: true },
     { name: 'Starting Chips', value: tournament.startingChips.toLocaleString(), inline: true },
@@ -1192,6 +1278,7 @@ export async function postLeagueLegCancelledEmbed(tournamentId, registeredCount)
   const gameLabel = leagueGame
     ? `Game ${leagueGame.gameNumber}/${leagueGame.league.totalGames}`
     : "";
+  const hostServer = await resolveTournamentHostServer(tournament);
 
   const clientUrl = resolveClientUrl();
   const logoUrl = `${clientUrl}/images/bux-poker.png`;
@@ -1204,6 +1291,8 @@ export async function postLeagueLegCancelledEmbed(tournamentId, registeredCount)
     .setThumbnail(logoUrl)
     .setColor(0xed4245)
     .setTimestamp();
+  const cancelHostField = hostServerEmbedField(hostServer);
+  if (cancelHostField) embed.addFields(cancelHostField);
 
   const posts = [];
   for (const post of tournament.posts) {
@@ -1251,6 +1340,7 @@ export async function postTournamentWinnersEmbed(tournament) {
     const tournamentWithRelations = await prisma.tournament.findUnique({
       where: { id: tournament.id },
       include: {
+        hostServer: true,
         posts: {
           include: {
             server: true,
@@ -1349,14 +1439,19 @@ export async function postTournamentWinnersEmbed(tournament) {
       leagueComponents.push(new ActionRowBuilder().addComponents(viewTableBtn));
     }
 
+    const hostServer = await resolveTournamentHostServer(tournamentWithRelations);
+    const winnersFields = [
+      { name: 'Winner', value: winner.user?.username || 'Unknown', inline: true },
+      { name: 'Players', value: `${registeredCount}`, inline: true },
+    ];
+    const winnersHostField = hostServerEmbedField(hostServer);
+    if (winnersHostField) winnersFields.push(winnersHostField);
+
     const embed = new EmbedBuilder()
       .setTitle(`🏆 ${tournamentWithRelations.name} — Final Standings`)
       .setDescription(lines.join('\n'))
       .setThumbnail(logoUrl)
-      .addFields(
-        { name: 'Winner', value: winner.user?.username || 'Unknown', inline: true },
-        { name: 'Players', value: `${registeredCount}`, inline: true },
-      )
+      .addFields(winnersFields)
       .setURL(tournamentUrl)
       .setColor(0xFFD700)
       .setTimestamp();
@@ -1427,6 +1522,7 @@ export async function postTournamentStartingEmbed(tournament) {
     const tournamentWithPosts = await prisma.tournament.findUnique({
       where: { id: tournament.id },
       include: {
+        hostServer: true,
         posts: {
           include: {
             server: true
@@ -1443,6 +1539,7 @@ export async function postTournamentStartingEmbed(tournament) {
     const clientUrl = resolveClientUrl();
     const logoUrl = `${clientUrl}/images/bux-poker.png`;
     const tournamentUrl = `${clientUrl}/tournaments/${tournament.id}`;
+    const hostServer = await resolveTournamentHostServer(tournamentWithPosts);
 
     // Create starting notification embed
     const embed = new EmbedBuilder()
@@ -1451,6 +1548,8 @@ export async function postTournamentStartingEmbed(tournament) {
       .setThumbnail(logoUrl)
       .setColor(0xFFD700) // Gold color
       .setTimestamp(new Date(Date.now() + 2 * 60 * 1000));
+    const startingHostField = hostServerEmbedField(hostServer);
+    if (startingHostField) embed.addFields(startingHostField);
 
     const posts = [];
 

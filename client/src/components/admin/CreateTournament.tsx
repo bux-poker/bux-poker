@@ -51,6 +51,8 @@ export function CreateTournament() {
   const fundStepRef = useRef<HTMLDivElement | null>(null);
   const [servers, setServers] = useState<DiscordServer[]>([]);
   const [selectedServerIds, setSelectedServerIds] = useState<string[]>([]);
+  /** Discord guild id of the server that hosts / created the tournament (shown on all posts). */
+  const [hostServerId, setHostServerId] = useState<string>('');
   const [loadingServers, setLoadingServers] = useState(true);
   const [testingServerId, setTestingServerId] = useState<string | null>(null);
   const [testNotice, setTestNotice] = useState<string | null>(null);
@@ -165,11 +167,16 @@ export function CreateTournament() {
   }, [user]);
 
   const toggleServerSelection = (serverId: string) => {
-    setSelectedServerIds((prev) =>
-      prev.includes(serverId)
+    setSelectedServerIds((prev) => {
+      const next = prev.includes(serverId)
         ? prev.filter((id) => id !== serverId)
-        : [...prev, serverId]
-    );
+        : [...prev, serverId];
+      setHostServerId((current) => {
+        if (current && next.includes(current)) return current;
+        return next[0] || '';
+      });
+      return next;
+    });
   };
 
   const sendTestNotification = async (server: DiscordServer) => {
@@ -236,6 +243,7 @@ export function CreateTournament() {
           startTime: startInstant.toISOString(),
           blindLevelsJson: JSON.stringify(blindLevelsWithDuration),
           serverIds: selectedServerIds,
+          hostServerId: hostServerId || selectedServerIds[0] || undefined,
           ...prizeFormToPayload(prizeForm),
         },
         {
@@ -336,6 +344,7 @@ export function CreateTournament() {
           startingChips: formData.startingChips,
           blindLevelsJson: JSON.stringify(blindLevelsWithDuration),
           serverIds: selectedServerIds,
+          hostServerId: hostServerId || selectedServerIds[0] || undefined,
           ...prizeFormToPayload(prizeForm),
         },
         { headers: { Authorization: `Bearer ${token}` } }
@@ -861,16 +870,19 @@ export function CreateTournament() {
           <p className="mb-4 text-sm text-slate-400">
             {createMode === 'league' ? (
               <>
-                Select Discord servers to post each league leg to. Multi-server = Discord reach
-                only — prizes stay one shared pool (creator funds after create; sponsors can send
-                prizes to you before create). Use{' '}
+                Select Discord servers to post each league leg to. Mark the{' '}
+                <span className="text-slate-300">host</span> (your server that created the
+                league) — it appears on every Discord post. Multi-server = Discord reach only —
+                prizes stay one shared pool. Use{' '}
                 <span className="text-slate-300">Send test</span> to verify the bot can post.
               </>
             ) : (
               <>
-                Select which Discord servers to post this tournament to. Servers must be set up
-                with /setup first. Use <span className="text-slate-300">Send test</span> to
-                verify the bot can post before creating.
+                Select which Discord servers to post this tournament to, then mark the{' '}
+                <span className="text-slate-300">host</span> (the server that created it — shown
+                on all posts). Servers must be set up with /setup first. Use{' '}
+                <span className="text-slate-300">Send test</span> to verify the bot can post
+                before creating.
               </>
             )}
           </p>
@@ -904,6 +916,12 @@ export function CreateTournament() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{server.serverName}</span>
+                        {hostServerId === server.serverId &&
+                          selectedServerIds.includes(server.serverId) && (
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                            Host
+                          </span>
+                        )}
                         {server.isBotMember === false && (
                           <span className="text-xs text-amber-400">(Bot not in server)</span>
                         )}
@@ -916,6 +934,18 @@ export function CreateTournament() {
                       </div>
                     </div>
                   </label>
+                  {selectedServerIds.includes(server.serverId) && (
+                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+                      <input
+                        type="radio"
+                        name="hostServer"
+                        checked={hostServerId === server.serverId}
+                        onChange={() => setHostServerId(server.serverId)}
+                        className="h-3.5 w-3.5 border-slate-600 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      Host
+                    </label>
+                  )}
                   <button
                     type="button"
                     disabled={!server.setupCompleted || testingServerId === server.serverId}

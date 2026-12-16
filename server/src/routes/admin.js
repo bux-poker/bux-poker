@@ -16,6 +16,7 @@ import { postTournamentEmbed, postTestNotification } from "../discord/bot.js";
 import {
   attachPrizeFundingSummary,
   buildPrizeFieldsFromRequest,
+  resolveHostServerId,
 } from "../services/prizes/prizeCreateHelpers.js";
 import {
   getSharedPrizeWalletAddress,
@@ -238,6 +239,7 @@ router.post("/tournaments", async (req, res, next) => {
       startingChips = 10000,
       blindLevelsJson,
       serverIds = [], // Array of Discord server IDs to post to
+      hostServerId,
       prizePlaces,
       prizeMode,
       prizeStructure,
@@ -256,6 +258,16 @@ router.post("/tournaments", async (req, res, next) => {
         return res.status(accessErr.status).json({ error: accessErr.message });
       }
       throw accessErr;
+    }
+
+    let resolvedHostServerId = null;
+    try {
+      resolvedHostServerId = await resolveHostServerId(hostServerId, serverIds);
+    } catch (hostErr) {
+      if (hostErr.status) {
+        return res.status(hostErr.status).json({ error: hostErr.message });
+      }
+      throw hostErr;
     }
 
     let prizeFields;
@@ -317,6 +329,7 @@ router.post("/tournaments", async (req, res, next) => {
         startingChips,
         blindLevelsJson: JSON.stringify(blindLevels),
         ...prizeDbFields,
+        hostServerId: resolvedHostServerId,
         createdById: req.userId, // From JWT auth middleware
       },
       include: {
@@ -473,6 +486,7 @@ router.post("/leagues", async (req, res, next) => {
       startingChips = 10000,
       blindLevelsJson,
       serverIds = [],
+      hostServerId,
     } = req.body;
 
     if (!name || !Array.isArray(gameStartTimes) || gameStartTimes.length < 1) {
@@ -488,6 +502,19 @@ router.post("/leagues", async (req, res, next) => {
         return res.status(accessErr.status).json({ error: accessErr.message });
       }
       throw accessErr;
+    }
+
+    let resolvedLeagueHostServerId = null;
+    try {
+      resolvedLeagueHostServerId = await resolveHostServerId(
+        hostServerId,
+        serverIds
+      );
+    } catch (hostErr) {
+      if (hostErr.status) {
+        return res.status(hostErr.status).json({ error: hostErr.message });
+      }
+      throw hostErr;
     }
 
     const defaultBlindLevels = [
@@ -592,6 +619,7 @@ router.post("/leagues", async (req, res, next) => {
           prizePlaces: 0,
           hasPrizes: false,
           registrationOpensAt,
+          hostServerId: resolvedLeagueHostServerId,
           createdById: req.userId,
         },
       });

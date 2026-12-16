@@ -62,6 +62,9 @@ model Tournament {
   /// Manual mode: Discord server where winners open a ticket (DiscordServer.id).
   prizeClaimServerId     String?
   prizeClaimServer       DiscordServer?      @relation("TournamentPrizeClaimServer", fields: [prizeClaimServerId], references: [id])
+  /// Discord server that created / hosts this tournament (shown on all Discord posts).
+  hostServerId           String?
+  hostServer             DiscordServer?      @relation("TournamentHostServer", fields: [hostServerId], references: [id])
   /// False for league leg tournaments (prizes live on League).
   hasPrizes              Boolean             @default(true)
 
@@ -309,6 +312,7 @@ model DiscordServer {
 
   tournamentPosts       TournamentPost[]
   tournamentPrizeClaims Tournament[] @relation("TournamentPrizeClaimServer")
+  tournamentHosts       Tournament[] @relation("TournamentHostServer")
   leaguePrizeClaims     League[]     @relation("LeaguePrizeClaimServer")
 }
 
