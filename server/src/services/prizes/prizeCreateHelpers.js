@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database.js";
+import { getUserManagedDiscordServers } from "../../utils/tournamentAdminAccess.js";
 import {
   lamportsToSolString,
   validateAndNormalizePrizeConfig,
@@ -26,41 +27,79 @@ export async function resolvePrizeClaimServerId(prizeClaimServerId) {
 
 /**
  * Resolve host Discord server (internal DiscordServer.id).
- * When posting to Discord, host must be one of the selected guilds (serverIds).
- * Defaults to the first selected server when hostServerId is omitted.
+ * Host = the Discord server whose admin is creating the tournament:
+ * must be one of the creator's managed servers and one of the selected post targets.
  */
-export async function resolveHostServerId(hostServerId, serverIds = []) {
+export async function resolveHostServerId(
+  hostServerId,
+  serverIds = [],
+  { userId, discordId } = {}
+) {
   const guildIds = Array.isArray(serverIds)
     ? serverIds.map((s) => String(s).trim()).filter(Boolean)
     : [];
-  const raw = hostServerId != null ? String(hostServerId).trim() : "";
-  const candidate = raw || guildIds[0] || "";
-  if (!candidate) return null;
+  if (guildIds.length === 0) return null;
 
-  const server = await prisma.discordServer.findFirst({
+  let managedGuildIds = null;
+  if (userId || discordId) {
+    const managed = await getUserManagedDiscordServers({ userId, discordId });
+    if (!managed.rateLimited) {
+      // Allowlisted / bootstrap creators can host as any selected server.
+      if (managed.allowlist || managed.bootstrap) {
+        managedGuildIds = null;
+      } else {
+        managedGuildIds = new Set(
+          (managed.servers || []).map((s) => String(s.serverId))
+        );
+      }
+    }
+  }
+
+  const selectedServers = await prisma.discordServer.findMany({
     where: {
-      OR: [{ id: candidate }, { serverId: candidate }],
       enabled: true,
+      OR: [{ serverId: { in: guildIds } }, { id: { in: guildIds } }],
     },
     select: { id: true, serverId: true, serverName: true },
   });
-  if (!server) {
-    const err = new Error("Invalid host Discord server");
-    err.status = 400;
-    throw err;
-  }
-  if (
-    guildIds.length > 0 &&
-    !guildIds.includes(server.serverId) &&
-    !guildIds.includes(server.id)
-  ) {
+
+  const hostCandidates = selectedServers.filter((s) => {
+    if (!managedGuildIds) return true;
+    return managedGuildIds.has(String(s.serverId));
+  });
+
+  if (hostCandidates.length === 0) {
     const err = new Error(
-      "Host server must be one of the selected Discord servers"
+      "Host server must be a Discord server you admin (and selected for posting)"
     );
     err.status = 400;
     throw err;
   }
-  return server.id;
+
+  const raw = hostServerId != null ? String(hostServerId).trim() : "";
+  if (raw) {
+    const picked = hostCandidates.find(
+      (s) => s.id === raw || s.serverId === raw
+    );
+    if (!picked) {
+      const err = new Error(
+        "Host server must be one of your admin Discord servers among the selected servers"
+      );
+      err.status = 400;
+      throw err;
+    }
+    return picked.id;
+  }
+
+  // Exactly one server you admin among the selection → that is the host.
+  if (hostCandidates.length === 1) return hostCandidates[0].id;
+
+  // Multiple possible hosts and no explicit pick — require the form radio.
+  const err = new Error(
+    "Select which of your Discord servers is the host (the community creating this tournament)"
+  );
+  err.status = 400;
+  throw err;
 }
 
 /**

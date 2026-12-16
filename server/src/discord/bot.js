@@ -646,7 +646,7 @@ async function handleUnregisterButton(interaction, tournamentId) {
 
 /**
  * Resolve (and optionally persist) the host Discord server for a tournament.
- * Prefer explicit hostServerId; otherwise infer from name match among posts, else first post.
+ * Host = Discord server of the admin who created the tournament (among posts).
  */
 async function resolveTournamentHostServer(tournament) {
   if (!tournament?.id) return null;
@@ -662,26 +662,55 @@ async function resolveTournamentHostServer(tournament) {
   const posts = await prisma.tournamentPost.findMany({
     where: { tournamentId: tournament.id },
     include: { server: true },
-    orderBy: { createdAt: "asc" },
+    orderBy: { id: "asc" },
   });
   const withServer = posts.filter((p) => p.server);
   if (withServer.length === 0) return null;
 
-  const nameLower = String(tournament.name || "").toLowerCase();
-  let host =
-    withServer.find((p) =>
-      nameLower.includes(String(p.server.serverName || "").toLowerCase())
-    )?.server || null;
-  if (!host) {
-    host =
-      withServer.find((p) => {
-        const sn = String(p.server.serverName || "").toLowerCase();
-        return (
-          (nameLower.includes("slotto") && sn.includes("slotto")) ||
-          (nameLower.includes("bux") && sn.includes("bux"))
+  let host = null;
+  try {
+    const creator =
+      tournament.createdBy ||
+      (tournament.createdById
+        ? await prisma.user.findUnique({
+            where: { id: tournament.createdById },
+            select: { id: true, discordId: true },
+          })
+        : null);
+    if (creator) {
+      const { getUserManagedDiscordServers } = await import(
+        "../utils/tournamentAdminAccess.js"
+      );
+      const managed = await getUserManagedDiscordServers({
+        userId: creator.id,
+        discordId: creator.discordId,
+      });
+      if (!managed.rateLimited && !managed.allowlist && !managed.bootstrap) {
+        const managedIds = new Set(
+          (managed.servers || []).map((s) => String(s.serverId))
         );
-      })?.server || withServer[0].server;
+        const creatorHosts = withServer.filter((p) =>
+          managedIds.has(String(p.server.serverId))
+        );
+        if (creatorHosts.length === 1) {
+          host = creatorHosts[0].server;
+        } else if (creatorHosts.length > 1) {
+          // Prefer BUX$DAO when the creator admins multiple partner servers.
+          host =
+            creatorHosts.find((p) =>
+              /bux/i.test(String(p.server.serverName || ""))
+            )?.server || creatorHosts[0].server;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(
+      "[DISCORD BOT] Host resolve via creator failed:",
+      err?.message || err
+    );
   }
+
+  if (!host) host = withServer[0].server;
 
   if (host?.id && !tournament.hostServerId) {
     try {

@@ -34,6 +34,8 @@ interface DiscordServer {
   inviteLink: string | null;
   setupCompleted: boolean;
   isBotMember: boolean | null;
+  /** True when the logged-in admin holds this server's admin role (host candidates). */
+  isManagedByMe?: boolean;
 }
 
 export function CreateTournament() {
@@ -172,8 +174,17 @@ export function CreateTournament() {
         ? prev.filter((id) => id !== serverId)
         : [...prev, serverId];
       setHostServerId((current) => {
-        if (current && next.includes(current)) return current;
-        return next[0] || '';
+        if (current && next.includes(current)) {
+          const stillManaged = servers.find(
+            (s) => s.serverId === current && s.isManagedByMe !== false
+          );
+          if (stillManaged) return current;
+        }
+        // Default host = a server you admin among the selection.
+        const managedSelected = next.filter((id) =>
+          servers.some((s) => s.serverId === id && s.isManagedByMe !== false)
+        );
+        return managedSelected[0] || '';
       });
       return next;
     });
@@ -870,19 +881,19 @@ export function CreateTournament() {
           <p className="mb-4 text-sm text-slate-400">
             {createMode === 'league' ? (
               <>
-                Select Discord servers to post each league leg to. Mark the{' '}
-                <span className="text-slate-300">host</span> (your server that created the
-                league) — it appears on every Discord post. Multi-server = Discord reach only —
-                prizes stay one shared pool. Use{' '}
-                <span className="text-slate-300">Send test</span> to verify the bot can post.
+                Select Discord servers to post each league leg to. Mark{' '}
+                <span className="text-slate-300">Host</span> on{' '}
+                <span className="text-slate-300">your</span> Discord server (the community whose
+                admin is creating this) — shown on every post. Multi-server = Discord reach only.
+                Use <span className="text-slate-300">Send test</span> to verify the bot can post.
               </>
             ) : (
               <>
-                Select which Discord servers to post this tournament to, then mark the{' '}
-                <span className="text-slate-300">host</span> (the server that created it — shown
-                on all posts). Servers must be set up with /setup first. Use{' '}
-                <span className="text-slate-300">Send test</span> to verify the bot can post
-                before creating.
+                Select Discord servers to post to, then mark{' '}
+                <span className="text-slate-300">Host</span> on{' '}
+                <span className="text-slate-300">your</span> Discord server (the admin creating
+                this tournament). That host name appears on all posts. Use{' '}
+                <span className="text-slate-300">Send test</span> before creating.
               </>
             )}
           </p>
@@ -934,7 +945,8 @@ export function CreateTournament() {
                       </div>
                     </div>
                   </label>
-                  {selectedServerIds.includes(server.serverId) && (
+                  {selectedServerIds.includes(server.serverId) &&
+                    server.isManagedByMe !== false && (
                     <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-slate-300">
                       <input
                         type="radio"

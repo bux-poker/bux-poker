@@ -9,6 +9,7 @@ import { computeWebIsAdmin } from "../utils/webAdminStatus.js";
 import {
   assertUserMayUseServerIds,
   canManageLeague,
+  getUserManagedDiscordServers,
 } from "../utils/tournamentAdminAccess.js";
 import { TournamentEngine } from "../services/TournamentEngine.js";
 import { prisma } from "../config/database.js";
@@ -195,18 +196,28 @@ router.get("/servers", async (req, res, next) => {
       orderBy: { serverName: "asc" },
     });
 
-    // Enrich with bot membership: cache hit, else REST; unknown guild => false, transient errors => null
-    const enrichedServers = servers.map((server) => {
-      // HARD UNBLOCK:
-      // At this point, Discord login is flaky and all REST/gateway checks can
-      // still return null/false even when the bot is correctly invited.
-      // For any configured server (enabled + setupCompleted + channel set),
-      // always report isBotMember=true so the admin UI is never blocked.
-      return {
-        ...server,
-        isBotMember: true,
-      };
+    const me = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: { id: true, discordId: true },
     });
+    const managed = me
+      ? await getUserManagedDiscordServers({
+          userId: me.id,
+          discordId: me.discordId,
+        })
+      : { servers: [] };
+    const managedGuildIds = new Set(
+      (managed.servers || []).map((s) => String(s.serverId))
+    );
+    // Allowlisted / bootstrap admins can mark any selected server as host.
+    const canHostAny = !!(managed.allowlist || managed.bootstrap);
+
+    const enrichedServers = servers.map((server) => ({
+      ...server,
+      // HARD UNBLOCK: always report isBotMember=true for configured servers.
+      isBotMember: true,
+      isManagedByMe: canHostAny || managedGuildIds.has(String(server.serverId)),
+    }));
 
     res.json(enrichedServers);
   } catch (err) {
@@ -260,9 +271,17 @@ router.post("/tournaments", async (req, res, next) => {
       throw accessErr;
     }
 
+    const creatorUser = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: { id: true, discordId: true },
+    });
+
     let resolvedHostServerId = null;
     try {
-      resolvedHostServerId = await resolveHostServerId(hostServerId, serverIds);
+      resolvedHostServerId = await resolveHostServerId(hostServerId, serverIds, {
+        userId: creatorUser?.id,
+        discordId: creatorUser?.discordId,
+      });
     } catch (hostErr) {
       if (hostErr.status) {
         return res.status(hostErr.status).json({ error: hostErr.message });
@@ -504,11 +523,20 @@ router.post("/leagues", async (req, res, next) => {
       throw accessErr;
     }
 
+    const leagueCreator = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: { id: true, discordId: true },
+    });
+
     let resolvedLeagueHostServerId = null;
     try {
       resolvedLeagueHostServerId = await resolveHostServerId(
         hostServerId,
-        serverIds
+        serverIds,
+        {
+          userId: leagueCreator?.id,
+          discordId: leagueCreator?.discordId,
+        }
       );
     } catch (hostErr) {
       if (hostErr.status) {
