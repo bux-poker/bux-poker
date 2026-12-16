@@ -1,5 +1,6 @@
 import { prisma } from "../../config/database.js";
 import { getUserManagedDiscordServers } from "../../utils/tournamentAdminAccess.js";
+import { preferredHostGuildIdForCreator } from "../../utils/tournamentHostByCreator.js";
 import {
   lamportsToSolString,
   validateAndNormalizePrizeConfig,
@@ -27,14 +28,23 @@ export async function resolvePrizeClaimServerId(prizeClaimServerId) {
 
 /**
  * Resolve host Discord server (internal DiscordServer.id).
- * Host = the Discord server whose admin is creating the tournament:
- * must be one of the creator's managed servers and one of the selected post targets.
+ * Prefer fixed creator→guild mapping for multi-server admins; otherwise the
+ * creator's managed server among selected post targets (or explicit pick).
  */
 export async function resolveHostServerId(
   hostServerId,
   serverIds = [],
   { userId, discordId } = {}
 ) {
+  const preferredGuild = preferredHostGuildIdForCreator(discordId);
+  if (preferredGuild) {
+    const mapped = await prisma.discordServer.findFirst({
+      where: { serverId: preferredGuild, enabled: true },
+      select: { id: true },
+    });
+    if (mapped) return mapped.id;
+  }
+
   const guildIds = Array.isArray(serverIds)
     ? serverIds.map((s) => String(s).trim()).filter(Boolean)
     : [];

@@ -678,28 +678,37 @@ async function resolveTournamentHostServer(tournament) {
           })
         : null);
     if (creator) {
-      const { getUserManagedDiscordServers } = await import(
-        "../utils/tournamentAdminAccess.js"
+      const { preferredHostGuildIdForCreator } = await import(
+        "../utils/tournamentHostByCreator.js"
       );
-      const managed = await getUserManagedDiscordServers({
-        userId: creator.id,
-        discordId: creator.discordId,
-      });
-      if (!managed.rateLimited && !managed.allowlist && !managed.bootstrap) {
-        const managedIds = new Set(
-          (managed.servers || []).map((s) => String(s.serverId))
+      const preferredGuild = preferredHostGuildIdForCreator(creator.discordId);
+      if (preferredGuild) {
+        host =
+          withServer.find(
+            (p) => String(p.server.serverId) === preferredGuild
+          )?.server ||
+          (await prisma.discordServer.findFirst({
+            where: { serverId: preferredGuild, enabled: true },
+          }));
+      }
+      if (!host) {
+        const { getUserManagedDiscordServers } = await import(
+          "../utils/tournamentAdminAccess.js"
         );
-        const creatorHosts = withServer.filter((p) =>
-          managedIds.has(String(p.server.serverId))
-        );
-        if (creatorHosts.length === 1) {
-          host = creatorHosts[0].server;
-        } else if (creatorHosts.length > 1) {
-          // Prefer BUX$DAO when the creator admins multiple partner servers.
-          host =
-            creatorHosts.find((p) =>
-              /bux/i.test(String(p.server.serverName || ""))
-            )?.server || creatorHosts[0].server;
+        const managed = await getUserManagedDiscordServers({
+          userId: creator.id,
+          discordId: creator.discordId,
+        });
+        if (!managed.rateLimited && !managed.allowlist && !managed.bootstrap) {
+          const managedIds = new Set(
+            (managed.servers || []).map((s) => String(s.serverId))
+          );
+          const creatorHosts = withServer.filter((p) =>
+            managedIds.has(String(p.server.serverId))
+          );
+          if (creatorHosts.length >= 1) {
+            host = creatorHosts[0].server;
+          }
         }
       }
     }
