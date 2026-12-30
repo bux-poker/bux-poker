@@ -159,12 +159,20 @@ export function PrizeWalletFundPanel({ kind, eventId, requirements, onFunded }: 
               )
             );
           }
+          const mintInfo = await spl.getMint(
+            new web3.Connection(plan.rpcUrl || requirements.rpcUrl),
+            mint,
+            'confirmed',
+            tokenProgramId
+          );
           tx.add(
-            spl.createTransferInstruction(
+            spl.createTransferCheckedInstruction(
               source,
+              mint,
               ata,
               payer,
               BigInt(t.amount),
+              mintInfo.decimals,
               [],
               tokenProgramId
             )
@@ -218,7 +226,8 @@ export function PrizeWalletFundPanel({ kind, eventId, requirements, onFunded }: 
       <p className="mt-1 text-xs text-slate-400">
         Uses <span className="text-slate-200">Phantom</span> when installed (Solflare won&apos;t
         steal the connect prompt). Sign to deposit prizes plus a small SOL fee buffer into the
-        shared prize vault. Required before start.
+        shared prize vault. Required before start. Token-2022 transfer fees are
+        covered by sending a little extra so the vault receives the listed amounts.
       </p>
       <p className="mt-2 break-all font-mono text-[11px] text-slate-300">
         Vault: {requirements.prizeWalletAddress}

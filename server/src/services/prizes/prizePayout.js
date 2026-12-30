@@ -11,7 +11,6 @@ import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddress,
   createAssociatedTokenAccountInstruction,
-  createTransferInstruction,
   getAccount,
 } from "@solana/spl-token";
 import { getSolanaConnection } from "./prizeFunding.js";
@@ -19,6 +18,7 @@ import {
   fetchCoreAsset,
   buildCoreTransferInstruction,
 } from "./mplCore.js";
+import { createCheckedTokenTransferInstruction } from "./splPrizeTransfer.js";
 
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -197,14 +197,15 @@ export async function executePlacePayout({
       const instructions = [];
       if (createIx) instructions.push(createIx);
       instructions.push(
-        createTransferInstruction(
-          source.pubkey,
-          destAta,
-          keypair.publicKey,
+        await createCheckedTokenTransferInstruction({
+          connection,
+          source: source.pubkey,
+          mint,
+          destination: destAta,
+          owner: keypair.publicKey,
           amount,
-          [],
-          source.tokenProgramId
-        )
+          tokenProgramId: source.tokenProgramId,
+        })
       );
 
       signatures.push(await sendTransaction(connection, keypair, instructions));

@@ -10,7 +10,6 @@ import {
   getAssociatedTokenAddress,
   getAccount,
   createAssociatedTokenAccountInstruction,
-  createTransferInstruction,
 } from "@solana/spl-token";
 import { getSolanaConnection } from "./prizeFunding.js";
 import { buildPrizeDepositRequirements } from "./prizeDeposit.js";
@@ -19,6 +18,11 @@ import {
   fetchCoreAsset,
   buildCoreTransferInstruction,
 } from "./mplCore.js";
+import {
+  getMintTransferContext,
+  amountToSendForNet,
+  createCheckedTokenTransferInstruction,
+} from "./splPrizeTransfer.js";
 
 function httpError(message, status) {
   const err = new Error(message);
@@ -98,10 +102,28 @@ export async function preparePrizeDeposit({
   for (const s of requirements.spl) {
     const mint = new PublicKey(s.mint);
     const need = BigInt(s.amount);
-    const found = await findSourceTokenAccount(connection, payer, mint, need);
-    if (!found) {
+    const foundPreview = await findSourceTokenAccount(connection, payer, mint, 1n);
+    if (!foundPreview) {
       throw httpError(
         `Funding wallet is missing token ${s.mint.slice(0, 8)}… (need ${s.amount})`,
+        400
+      );
+    }
+    const mintCtx = await getMintTransferContext(
+      connection,
+      mint,
+      foundPreview.tokenProgramId
+    );
+    const sendAmount = amountToSendForNet(need, mintCtx.epochFee);
+    const found = await findSourceTokenAccount(
+      connection,
+      payer,
+      mint,
+      sendAmount
+    );
+    if (!found) {
+      throw httpError(
+        `Funding wallet is missing token ${s.mint.slice(0, 8)}… (need ${sendAmount.toString()} including transfer fee)`,
         400
       );
     }
@@ -128,14 +150,15 @@ export async function preparePrizeDeposit({
       );
     }
     tx.add(
-      createTransferInstruction(
+      await createCheckedTokenTransferInstruction({
+        connection,
         source,
-        ata,
-        payer,
-        need,
-        [],
-        tokenProgramId
-      )
+        mint,
+        destination: ata,
+        owner: payer,
+        amount: sendAmount,
+        tokenProgramId,
+      })
     );
   }
 
@@ -191,7 +214,15 @@ export async function preparePrizeDeposit({
       );
     }
     tx.add(
-      createTransferInstruction(source, ata, payer, 1n, [], tokenProgramId)
+      await createCheckedTokenTransferInstruction({
+        connection,
+        source,
+        mint,
+        destination: ata,
+        owner: payer,
+        amount: 1n,
+        tokenProgramId,
+      })
     );
   }
 
